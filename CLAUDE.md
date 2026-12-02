@@ -196,5 +196,3 @@ Key production dependencies (see `pyproject.toml`):
 
 - **API**: `http://housing-api-alb-945997111.eu-west-2.elb.amazonaws.com`
 - **Dashboard**: `http://housing-api-alb-945997111.eu-west-2.elb.amazonaws.com/dashboard`
-
-Test 1
