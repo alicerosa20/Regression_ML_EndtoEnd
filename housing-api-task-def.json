@@ -1,8 +1,8 @@
 {
   "family": "housing-api-task-ecs",
   "networkMode": "awsvpc",
-  "executionRoleArn": "arn:aws:iam::261899902410:role/ecsTaskExecutionRole",
-  "taskRoleArn": "arn:aws:iam::261899902410:role/ecs_s3_access",
+  "executionRoleArn": "arn:aws:iam::662241429063:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::662241429063:role/ecs_s3_access",
   "requiresCompatibilities": [
     "FARGATE"
   ],
@@ -11,7 +11,7 @@
   "containerDefinitions": [
     {
       "name": "housing-api",
-      "image": "261899902410.dkr.ecr.eu-west-2.amazonaws.com/housing-api:latest",
+      "image": "662241429063.dkr.ecr.eu-north-1.amazonaws.com/housing-api:latest",
       "essential": true,
       "portMappings": [
         {
@@ -19,11 +19,15 @@
           "protocol": "tcp"
         }
       ],
+      "environment": [
+        { "name": "S3_BUCKET", "value": "housing-regression-data-alice" },
+        { "name": "AWS_REGION", "value": "eu-north-1" }
+      ],
       "logConfiguration": {
         "logDriver": "awslogs",
         "options": {
           "awslogs-group": "/ecs/housing-api-task-ecs",
-          "awslogs-region": "eu-west-2",
+          "awslogs-region": "eu-north-1",
           "awslogs-stream-prefix": "ecs"
         }
       }

@@ -1,8 +1,8 @@
 {
   "family": "housing-streamlit",
   "networkMode": "awsvpc",
-  "executionRoleArn": "arn:aws:iam::261899902410:role/ecsTaskExecutionRole",
-  "taskRoleArn": "arn:aws:iam::261899902410:role/ecs_s3_access",
+  "executionRoleArn": "arn:aws:iam::662241429063:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::662241429063:role/ecs_s3_access",
   "requiresCompatibilities": [
     "FARGATE"
   ],
@@ -11,7 +11,7 @@
   "containerDefinitions": [
     {
       "name": "housing-streamlit",
-      "image": "261899902410.dkr.ecr.eu-west-2.amazonaws.com/housing-streamlit:latest",
+      "image": "662241429063.dkr.ecr.eu-north-1.amazonaws.com/housing-streamlit:latest",
       "essential": true,
       "portMappings": [
         {
@@ -20,27 +20,22 @@
         }
       ],
       "environment": [
-        {
-          "name": "STREAMLIT_SERVER_PORT",
-          "value": "8501"
-        },
-        {
-          "name": "STREAMLIT_SERVER_ADDRESS",
-          "value": "0.0.0.0"
-        },
-        {
-          "name": "STREAMLIT_SERVER_BASEURLPATH",
-          "value": "/dashboard"
-        },
-        {
-          "name": "STREAMLIT_BROWSER_GATHERUSAGESTATS",
-          "value": "false"
-        },
-        {
-          "name": "API_URL",
-          "value": "http://housing-api-alb-945997111.eu-west-2.elb.amazonaws.com/predict"
+        { "name": "STREAMLIT_SERVER_PORT", "value": "8501" },
+        { "name": "STREAMLIT_SERVER_ADDRESS", "value": "0.0.0.0" },
+        { "name": "STREAMLIT_SERVER_BASEURLPATH", "value": "/dashboard" },
+        { "name": "STREAMLIT_BROWSER_GATHERUSAGESTATS", "value": "false" },
+        { "name": "S3_BUCKET", "value": "housing-regression-data-alice" },
+        { "name": "AWS_REGION", "value": "eu-north-1" },
+        { "name": "API_URL", "value": "http://housing-alb-801590208.eu-north-1.elb.amazonaws.com/predict" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/housing-streamlit",
+          "awslogs-region": "eu-north-1",
+          "awslogs-stream-prefix": "ecs"
         }
-      ]
+      }
     }
   ]
 }

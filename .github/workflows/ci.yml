@@ -4,6 +4,17 @@ on:
   push:
     branches: [ main ]
 
+# id-token: write lets GitHub get short-lived AWS credentials via OIDC,
+# so no AWS access keys are stored in GitHub.
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: eu-north-1
+  ECR_REGISTRY: 662241429063.dkr.ecr.eu-north-1.amazonaws.com
+  ECS_CLUSTER: housing-api-cluster-ecs
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
@@ -11,54 +22,47 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Configure AWS credentials
+      - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ secrets.AWS_REGION }}
+          role-to-assume: arn:aws:iam::662241429063:role/github-actions-deploy
+          aws-region: ${{ env.AWS_REGION }}
 
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
-      # Build and push housing-api image
-      - name: Build, Tag, and Push housing-api
+      - name: Build and push housing-api
         run: |
-          IMAGE_TAG=${GITHUB_SHA}
-          ECR_REGISTRY=261899902410.dkr.ecr.eu-west-2.amazonaws.com
-          ECR_REPOSITORY=housing-api
+          docker build -f Dockerfile \
+            -t $ECR_REGISTRY/housing-api:$GITHUB_SHA \
+            -t $ECR_REGISTRY/housing-api:latest .
+          docker push --all-tags $ECR_REGISTRY/housing-api
 
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG -f Dockerfile .
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-
-          docker tag $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:latest
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
-
-      # Build and push housing-streamlit image
-      - name: Build, Tag, and Push housing-streamlit
+      - name: Build and push housing-streamlit
         run: |
-          IMAGE_TAG=${GITHUB_SHA}
-          ECR_REGISTRY=261899902410.dkr.ecr.eu-west-2.amazonaws.com
-          ECR_REPOSITORY=housing-streamlit
+          docker build -f Dockerfile.streamlit \
+            -t $ECR_REGISTRY/housing-streamlit:$GITHUB_SHA \
+            -t $ECR_REGISTRY/housing-streamlit:latest .
+          docker push --all-tags $ECR_REGISTRY/housing-streamlit
 
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG -f Dockerfile.streamlit .
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-
-          docker tag $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:latest
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
-
-      # Deploy to ECS - API
-      - name: Deploy housing-api-service
+      # Pin each task definition to this commit's image, so every deploy is a
+      # distinct revision you can roll back to.
+      - name: Register task definitions
         run: |
-          aws ecs update-service \
-            --cluster housing-api-cluster-ecs \
-            --service housing-api-service \
-            --force-new-deployment
+          sed -i "s|:latest\"|:$GITHUB_SHA\"|" housing-api-task-def.json streamlit-task-def.json
+          aws ecs register-task-definition --cli-input-json file://housing-api-task-def.json > /dev/null
+          aws ecs register-task-definition --cli-input-json file://streamlit-task-def.json > /dev/null
 
-      # Deploy to ECS - Streamlit
-      - name: Deploy housing-streamlit-service
+      - name: Deploy services
         run: |
-          aws ecs update-service \
-            --cluster housing-api-cluster-ecs \
-            --service housing-streamlit-service \
-            --force-new-deployment
+          aws ecs update-service --cluster $ECS_CLUSTER --service housing-api-service \
+            --task-definition housing-api-task-ecs --desired-count 1 --force-new-deployment > /dev/null
+          aws ecs update-service --cluster $ECS_CLUSTER --service housing-streamlit-service \
+            --task-definition housing-streamlit --desired-count 1 --force-new-deployment > /dev/null
+
+      # Fails the workflow if the new tasks don't become healthy
+      # (the services also roll back automatically via the circuit breaker).
+      - name: Wait for services to become stable
+        run: |
+          aws ecs wait services-stable --cluster $ECS_CLUSTER \
+            --services housing-api-service housing-streamlit-service
