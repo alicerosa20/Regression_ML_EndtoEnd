@@ -20,7 +20,9 @@ OUTPUT_DIR = Path("data/predictions")
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def run_monthly_predictions():
+def run_monthly_predictions(**predict_kwargs):
+    """predict_kwargs (model_path, freq_encoder_path, target_encoder_path) are passed
+    to predict(); omitted ones fall back to the local models/ defaults."""
     # Load holdout
     df = pd.read_csv(HOLDOUT_PATH)
     df["date"] = pd.to_datetime(df["date"])
@@ -32,7 +34,7 @@ def run_monthly_predictions():
     for (year, month), group in grouped:
         print(f"📅 Running predictions for {year}-{month:02d} ({len(group)} rows)")
 
-        preds_df = predict(group)
+        preds_df = predict(group, **predict_kwargs)
 
         out_path = OUTPUT_DIR / f"preds_{year}_{month:02d}.csv"
         preds_df.to_csv(out_path, index=False)

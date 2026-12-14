@@ -80,7 +80,17 @@ def clean_and_merge(df: pd.DataFrame, metros_path: str | None = "data/raw/usmetr
         print("⚠️ Skipping lat/lng merge: metros file missing required columns.")
         return df
 
-    metros["metro_full"] = metros["metro_full"].apply(normalize_city)
+    # metro_full carries a state suffix ("New York-Newark-Jersey City, NY-NJ");
+    # city_full does not, so strip it before normalizing to build the join key.
+    metros["metro_full"] = (
+        metros["metro_full"].astype(str).str.split(",").str[0].apply(normalize_city)
+    )
+    # Some names repeat across states once the suffix is gone (e.g. Portland, Columbus):
+    # keep the most populous so the merge never duplicates rows.
+    if "population" in metros.columns:
+        metros = metros.sort_values("population", ascending=False)
+    metros = metros.drop_duplicates("metro_full")
+
     df = df.merge(metros[["metro_full", "lat", "lng"]],
                   how="left", left_on="city_full", right_on="metro_full")
     df.drop(columns=["metro_full"], inplace=True, errors="ignore")

@@ -1,0 +1,32 @@
+# Keep the build context in line with what CI builds from (a git checkout),
+# so local images behave like the ones deployed to ECS.
+
+# VCS / CI
+.git
+.github
+
+# Local environments and caches (a host .venv would clobber the image's Linux .venv)
+.venv
+.pytest_cache
+.ipynb_checkpoints
+__pycache__
+*.py[oc]
+
+# Editor / OS files
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Secrets
+.env
+*.env
+
+# Large, local-only artefacts: the API and dashboard pull data from S3 at startup,
+# and the API pulls its model bundle from the S3 registry (src/model_registry.py).
+data/
+models/
+mlruns/
+notebooks/
+tests/
+predictions.csv

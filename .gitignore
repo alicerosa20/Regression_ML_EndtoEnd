@@ -24,6 +24,10 @@ wheels/
 # Datasets (raw + processed)
 data/
 
+# Trained models & encoders: published as versioned bundles to S3
+# (python -m src.model_registry publish), not committed
+models/
+
 # MLflow experiment tracking
 mlruns/
 
