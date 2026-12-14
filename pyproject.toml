@@ -10,6 +10,7 @@ dependencies = [
     "evidently>=0.7.12",
     "fastapi>=0.116.1",
     "great-expectations==1.5.8",
+    "ipykernel>=7.4.0",
     "lightgbm>=4.6.0",
     "matplotlib>=3.10.5",
     "mlflow>=3.3.1",
@@ -22,5 +23,6 @@ dependencies = [
     "scikit-learn>=1.7.1",
     "seaborn>=0.13.2",
     "streamlit>=1.48.1",
+    "uvicorn>=0.35.0",
     "xgboost==3.0.4",
 ]

@@ -162,6 +162,19 @@ Each pipeline component can be run independently with consistent interfaces. All
 ### Encoder Persistence  
 Frequency and target encoders are saved as pickle files during training and loaded during inference to ensure consistent transformations.
 
+### Model Registry (S3)
+Models are not committed to git (`models/` is gitignored and excluded from Docker images). The model and its encoders are published together as an immutable, versioned bundle by `src/model_registry.py`:
+- `s3://<bucket>/models/vN/` holds `xgb_best_model.pkl`, `freq_encoder.pkl`, `target_encoder.pkl` and `metadata.json` (git commit, holdout metrics, sha256 checksums).
+- `s3://<bucket>/models/production.json` says which version the API serves. The `MODEL_VERSION` env var overrides it.
+- The API downloads the bundle at startup into `models/<version>/` and verifies the checksums.
+
+```bash
+python -m src.model_registry publish --promote   # upload local models/ as next version + make it live
+python -m src.model_registry promote v1          # roll back / switch version
+python -m src.model_registry list
+# then restart the API service so it loads the new version
+```
+
 ### Configuration Management
 Model parameters, file paths, and pipeline settings use sensible defaults but can be overridden through function parameters or environment variables. Production deployments use AWS environment variables.
 

@@ -7,14 +7,13 @@ from typing import List, Dict, Any     # For type hints (clarity in endpoints)
 import pandas as pd                    # To handle incoming JSON as DataFrames
 import boto3, os                       # AWS SDK for Python + env variables
 
-# Import inference pipeline
-from src.inference_pipeline.inference import predict
+from src.model_registry import resolve_version, download_bundle
 
 # ----------------------------
 # Config
 # ----------------------------
-S3_BUCKET = os.getenv("S3_BUCKET", "housing-regression-data")
-REGION = os.getenv("AWS_REGION", "eu-west-2")
+S3_BUCKET = os.getenv("S3_BUCKET", "housing-regression-data-alice")
+REGION = os.getenv("AWS_REGION", "eu-north-1")
 s3 = boto3.client("s3", region_name=REGION)
 
 # Ensures your app always has the latest model/data locally, 
@@ -31,9 +30,22 @@ def load_from_s3(key, local_path):
 # ----------------------------
 # Paths
 # ----------------------------
-# Downloads model + training features from S3 if not cached.
-MODEL_PATH = Path(load_from_s3("models/xgb_best_model.pkl", "models/xgb_best_model.pkl"))
+# Model bundle (model + the encoders it was trained with) from the S3 registry.
+# Which version: MODEL_VERSION env var if set, else s3://<bucket>/models/production.json.
+MODEL_VERSION = resolve_version(s3, S3_BUCKET)
+BUNDLE = download_bundle(MODEL_VERSION, s3, S3_BUCKET)
+MODEL_PATH = BUNDLE["model"]
+print(f"🧠 Serving model {MODEL_VERSION}")
+
+# Training features from S3 if not cached.
 TRAIN_FE_PATH = Path(load_from_s3("processed/feature_engineered_train.csv", "data/processed/feature_engineered_train.csv"))
+# City → lat/lng lookup used by clean_and_merge() when raw input has no lat/lng.
+load_from_s3("raw/usmetros.csv", "data/raw/usmetros.csv")
+
+# Import inference pipeline only AFTER the downloads above: inference.py reads
+# feature_engineered_train.csv once, at import time, to learn the training
+# column order. Importing it earlier means it finds no file in a fresh container.
+from src.inference_pipeline.inference import predict  # noqa: E402
 
 # Load expected training features for alignment
 if TRAIN_FE_PATH.exists():
@@ -56,7 +68,11 @@ def root():
 # /health → checks if model exists, returns status info (like expected feature count).
 @app.get("/health")
 def health():
-    status: Dict[str, Any] = {"model_path": str(MODEL_PATH)}
+    status: Dict[str, Any] = {
+        "model_version": MODEL_VERSION,
+        "model_path": str(MODEL_PATH),
+        "model_metrics": BUNDLE["metadata"].get("metrics"),
+    }
     if not MODEL_PATH.exists():
         status["status"] = "unhealthy"
         status["error"] = "Model not found"
@@ -76,7 +92,12 @@ def predict_batch(data: List[dict]):
     if df.empty:
         return {"error": "No data provided"}
 
-    preds_df = predict(df, model_path=MODEL_PATH)
+    preds_df = predict(
+        df,
+        model_path=MODEL_PATH,
+        freq_encoder_path=BUNDLE["freq_encoder"],
+        target_encoder_path=BUNDLE["target_encoder"],
+    )
 
     resp = {"predictions": preds_df["predicted_price"].astype(float).tolist()}
     if "actual_price" in preds_df.columns:
@@ -90,7 +111,13 @@ from src.batch.run_monthly import run_monthly_predictions
 # Trigger a monthly batch job via API.
 @app.post("/run_batch")
 def run_batch():
-    preds = run_monthly_predictions()
+    # The batch job reads the cleaned holdout set, which is not in the image.
+    load_from_s3("processed/cleaning_holdout.csv", "data/processed/cleaning_holdout.csv")
+    preds = run_monthly_predictions(
+        model_path=MODEL_PATH,
+        freq_encoder_path=BUNDLE["freq_encoder"],
+        target_encoder_path=BUNDLE["target_encoder"],
+    )
     return {
         "status": "success",
         "rows_predicted": int(len(preds)),
