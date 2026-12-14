@@ -42,7 +42,7 @@ The codebase is organized into distinct pipelines following the flow:
 
 ### Cloud Infrastructure & Deployment
 
-- **AWS S3 Integration**: Data and model storage in `housing-regression-data` bucket
+- **AWS S3 Integration**: Data and model storage in `housing-regression-data-alice` bucket (eu-north-1)
 - **Amazon ECR**: Container registry for Docker images
 - **Amazon ECS**: Container orchestration with Fargate
 - **Application Load Balancer**: Traffic distribution and routing
@@ -207,5 +207,5 @@ Key production dependencies (see `pyproject.toml`):
 
 ## Production URLs
 
-- **API**: `http://housing-api-alb-945997111.eu-west-2.elb.amazonaws.com`
-- **Dashboard**: `http://housing-api-alb-945997111.eu-west-2.elb.amazonaws.com/dashboard`
+- **API**: `http://housing-alb-801590208.eu-north-1.elb.amazonaws.com`
+- **Dashboard**: `http://housing-alb-801590208.eu-north-1.elb.amazonaws.com/dashboard`
