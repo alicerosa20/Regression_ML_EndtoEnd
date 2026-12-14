@@ -10,7 +10,7 @@
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:alicerosa20/Regression_ML_EndtoEnd:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub": "repo:alicerosa20@79915914/Regression_ML_EndtoEnd@1481050326:ref:refs/heads/main"
         }
       }
     }
